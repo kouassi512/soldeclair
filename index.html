@@ -1,0 +1,418 @@
+```html
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoldeClair — Suivi Dettes & Acomptes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body {
+      font-family: 'Inter', sans-serif;
+    }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen antialiased selection:bg-sky-500/30 selection:text-sky-200">
+  <div class="max-w-3xl mx-auto px-4 py-6 sm:py-10">
+    <!-- En-tête de l'application -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 pb-6 border-b border-slate-800">
+      <div>
+        <h1 class="text-2xl sm:text-3xl font-bold text-white tracking-tight">SoldeClair</h1>
+        <p class="text-sm text-slate-400 mt-1">Suivi simple des dettes et acomptes (sauvegarde locale)</p>
+      </div>
+      <div class="flex items-center gap-2 self-start sm:self-auto">
+        <label for="devise-select" class="sr-only">Devise</label>
+        <select
+          id="devise-select"
+          class="rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-xs font-medium text-slate-200 focus:outline-none focus:border-sky-500"
+        >
+          <option value="FCFA">FCFA</option>
+          <option value="€">€</option>
+          <option value="$">$</option>
+        </select>
+        <span class="inline-flex items-center px-3 py-1.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+          Actif
+        </span>
+      </div>
+    </header>
+
+    <!-- Zone de notification non bloquante -->
+    <div id="feedback-box" class="hidden mt-4 rounded-xl px-4 py-3 text-sm font-medium border" role="status" aria-live="polite"></div>
+
+    <!-- Cartes de synthèse -->
+    <section aria-label="Résumé des soldes" class="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-6">
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4">
+        <p class="text-xs font-medium uppercase tracking-wider text-emerald-400">On me doit (+)</p>
+        <p id="total-recevoir" class="text-xl sm:text-2xl font-bold text-white mt-1">0 FCFA</p>
+      </div>
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4">
+        <p class="text-xs font-medium uppercase tracking-wider text-rose-400">Je dois (-)</p>
+        <p id="total-payer" class="text-xl sm:text-2xl font-bold text-white mt-1">0 FCFA</p>
+      </div>
+      <div class="rounded-2xl bg-slate-900/90 border border-slate-800 p-4">
+        <p class="text-xs font-medium uppercase tracking-wider text-sky-400">Solde net</p>
+        <p id="solde-net" class="text-xl sm:text-2xl font-bold text-sky-300 mt-1">0 FCFA</p>
+      </div>
+    </section>
+
+    <!-- Formulaire d'ajout d'opération -->
+    <section aria-label="Ajouter une opération" class="mt-6 rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6">
+      <h2 class="text-lg font-semibold text-white mb-4">Ajouter une dette ou un acompte</h2>
+      <form id="operation-form" class="space-y-4">
+        <div>
+          <label for="nom-input" class="block text-sm font-medium text-slate-300 mb-1.5">Nom / Client / Fournisseur</label>
+          <input
+            type="text"
+            id="nom-input"
+            required
+            placeholder="Ex. : Moussa"
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+          />
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label for="montant-input" class="block text-sm font-medium text-slate-300 mb-1.5">Montant</label>
+            <input
+              type="number"
+              id="montant-input"
+              required
+              min="1"
+              step="any"
+              placeholder="Ex. : 5000"
+              class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+            />
+          </div>
+
+          <div>
+            <label for="type-select" class="block text-sm font-medium text-slate-300 mb-1.5">Type d'opération</label>
+            <select
+              id="type-select"
+              class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-sm text-white focus:outline-none focus:border-sky-500"
+            >
+              <option value="recevoir">On me doit / Acompte reçu (+)</option>
+              <option value="payer">Je dois / Acompte versé (-)</option>
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="note-input" class="block text-sm font-medium text-slate-300 mb-1.5">Note (optionnel)</label>
+          <input
+            type="text"
+            id="note-input"
+            placeholder="Ex. : Marchandise, avance..."
+            class="w-full rounded-xl bg-slate-950 border border-slate-700 px-4 py-3 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="w-full rounded-xl bg-sky-500 hover:bg-sky-400 active:bg-sky-600 text-slate-950 font-semibold py-3.5 px-5 text-sm transition cursor-pointer"
+        >
+          Enregistrer l'opération
+        </button>
+      </form>
+    </section>
+
+    <!-- Historique des opérations -->
+    <section aria-label="Historique des opérations" class="mt-6 rounded-2xl bg-slate-900 border border-slate-800 p-5 sm:p-6">
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+        <h2 class="text-lg font-semibold text-white">Historique</h2>
+        <button
+          type="button"
+          id="btn-clear-all"
+          class="rounded-xl border border-rose-500/40 bg-rose-500/10 hover:bg-rose-500/20 text-rose-300 text-xs font-medium px-3.5 py-2 transition cursor-pointer"
+        >
+          Tout effacer
+        </button>
+      </div>
+
+      <div id="operations-list" class="space-y-3">
+        <p class="text-sm text-slate-400 text-center py-6">Aucune opération enregistrée pour le moment.</p>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const STORAGE_KEY = 'soldeclair_operations_v1';
+    const CURRENCY_KEY = 'soldeclair_currency_v1';
+
+    const formEl = document.getElementById('operation-form');
+    const nomInputEl = document.getElementById('nom-input');
+    const montantInputEl = document.getElementById('montant-input');
+    const typeSelectEl = document.getElementById('type-select');
+    const noteInputEl = document.getElementById('note-input');
+    const operationsListEl = document.getElementById('operations-list');
+    const totalRecevoirEl = document.getElementById('total-recevoir');
+    const totalPayerEl = document.getElementById('total-payer');
+    const soldeNetEl = document.getElementById('solde-net');
+    const feedbackBoxEl = document.getElementById('feedback-box');
+    const btnClearAllEl = document.getElementById('btn-clear-all');
+    const deviseSelectEl = document.getElementById('devise-select');
+
+    let operations = [];
+    let pendingClearConfirm = false;
+    let currentCurrency = 'FCFA';
+
+    /**
+     * Formate un montant avec la devise sélectionnée.
+     * @param {number} val
+     * @returns {string}
+     */
+    function formatAmount(val) {
+      const num = Number(val) || 0;
+      const formatted = new Intl.NumberFormat('fr-FR').format(num);
+      return `${formatted} ${currentCurrency}`;
+    }
+
+    /**
+     * Affiche un message visuel non bloquant.
+     * @param {string} message
+     * @param {'success'|'error'|'info'} type
+     */
+    function showFeedback(message, type = 'info') {
+      feedbackBoxEl.classList.remove(
+        'hidden',
+        'bg-emerald-500/15', 'border-emerald-500/40', 'text-emerald-200',
+        'bg-rose-500/15', 'border-rose-500/40', 'text-rose-200',
+        'bg-sky-500/15', 'border-sky-500/40', 'text-sky-200'
+      );
+
+      if (type === 'success') {
+        feedbackBoxEl.classList.add('bg-emerald-500/15', 'border-emerald-500/40', 'text-emerald-200');
+      } else if (type === 'error') {
+        feedbackBoxEl.classList.add('bg-rose-500/15', 'border-rose-500/40', 'text-rose-200');
+      } else {
+        feedbackBoxEl.classList.add('bg-sky-500/15', 'border-sky-500/40', 'text-sky-200');
+      }
+
+      feedbackBoxEl.textContent = message;
+    }
+
+    /**
+     * Charge les opérations depuis le stockage local du navigateur.
+     * @returns {Array<Object>}
+     */
+    function loadOperations() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return [];
+        const parsed = JSON.parse(raw);
+        return Array.isArray(parsed) ? parsed : [];
+      } catch (err) {
+        console.error('Erreur de lecture du stockage local :', err);
+        showFeedback('Impossible de lire les données enregistrées.', 'error');
+        return [];
+      }
+    }
+
+    /**
+     * Sauvegarde les opérations dans le stockage local.
+     */
+    function saveOperations() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(operations));
+      } catch (err) {
+        console.error('Erreur de sauvegarde locale :', err);
+        showFeedback('Erreur lors de la sauvegarde sur cet appareil.', 'error');
+      }
+    }
+
+    /**
+     * Échappe les caractères spéciaux pour éviter toute injection HTML.
+     * @param {string} text
+     * @returns {string}
+     */
+    function escapeHtml(text) {
+      const div = document.createElement('div');
+      div.textContent = text;
+      return div.innerHTML;
+    }
+
+    /**
+     * Supprime une opération par son identifiant.
+     * @param {string} id
+     */
+    function deleteOperation(id) {
+      operations = operations.filter((item) => item.id !== id);
+      saveOperations();
+      render();
+      showFeedback('Opération supprimée.', 'info');
+    }
+
+    /**
+     * Met à jour l'affichage des totaux et de la liste.
+     */
+    function render() {
+      let recevoir = 0;
+      let payer = 0;
+
+      for (const op of operations) {
+        const montant = Number(op.montant) || 0;
+        if (op.type === 'recevoir') {
+          recevoir += montant;
+        } else {
+          payer += montant;
+        }
+      }
+
+      const net = recevoir - payer;
+      totalRecevoirEl.textContent = formatAmount(recevoir);
+      totalPayerEl.textContent = formatAmount(payer);
+      soldeNetEl.textContent = (net > 0 ? '+' : '') + formatAmount(net);
+
+      if (operations.length === 0) {
+        operationsListEl.innerHTML = '<p class="text-sm text-slate-400 text-center py-6">Aucune opération enregistrée pour le moment.</p>';
+        return;
+      }
+
+      operationsListEl.innerHTML = operations
+        .map((op) => {
+          const isRecevoir = op.type === 'recevoir';
+          const badgeClass = isRecevoir
+            ? 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30'
+            : 'bg-rose-500/15 text-rose-300 border-rose-500/30';
+          const amountClass = isRecevoir ? 'text-emerald-300' : 'text-rose-300';
+          const sign = isRecevoir ? '+' : '-';
+          const label = isRecevoir ? 'On me doit' : 'Je dois';
+          const safeNom = escapeHtml(op.nom || '');
+          const safeNote = op.note ? `<p class="text-xs text-slate-400 mt-1">${escapeHtml(op.note)}</p>` : '';
+          const safeDate = escapeHtml(op.date || '');
+
+          return `
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 rounded-xl bg-slate-950/80 border border-slate-800 p-4">
+              <div>
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-semibold text-white text-sm sm:text-base">${safeNom}</span>
+                  <span class="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${badgeClass}">
+                    ${label}
+                  </span>
+                </div>
+                ${safeNote}
+                <p class="text-[11px] text-slate-500 mt-1">${safeDate}</p>
+              </div>
+
+              <div class="flex items-center justify-between sm:justify-end gap-3">
+                <span class="text-base font-bold ${amountClass} whitespace-nowrap">
+                  ${sign}${formatAmount(Number(op.montant) || 0)}
+                </span>
+                <button
+                  type="button"
+                  data-delete-id="${escapeHtml(op.id)}"
+                  class="rounded-lg border border-slate-700 hover:border-rose-500/50 hover:text-rose-300 text-slate-400 text-xs px-3 py-1.5 transition cursor-pointer"
+                >
+                  Supprimer
+                </button>
+              </div>
+            </div>
+          `;
+        })
+        .join('');
+    }
+
+    // Soumission du formulaire
+    formEl.addEventListener('submit', (event) => {
+      event.preventDefault();
+
+      const nom = nomInputEl.value.trim();
+      const montant = Number(montantInputEl.value);
+      const type = typeSelectEl.value;
+      const note = noteInputEl.value.trim();
+
+      if (!nom || !Number.isFinite(montant) || montant <= 0) {
+        showFeedback('Veuillez saisir un nom et un montant supérieur à zéro.', 'error');
+        return;
+      }
+
+      const nouvelleOperation = {
+        id: String(Date.now()) + '-' + Math.random().toString(36).slice(2, 7),
+        nom,
+        montant,
+        type,
+        note,
+        date: new Date().toLocaleDateString('fr-FR', {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+          hour: '2-digit',
+          minute: '2-digit'
+        })
+      };
+
+      operations.unshift(nouvelleOperation);
+      saveOperations();
+      render();
+
+      formEl.reset();
+      typeSelectEl.value = type;
+      nomInputEl.focus();
+      showFeedback('Opération enregistrée.', 'success');
+    });
+
+    // Délégation pour supprimer une opération
+    operationsListEl.addEventListener('click', (event) => {
+      const target = event.target.closest('[data-delete-id]');
+      if (!target) return;
+      const id = target.getAttribute('data-delete-id');
+      if (id) {
+        deleteOperation(id);
+      }
+    });
+
+    // Effacer tout avec double clic de confirmation
+    btnClearAllEl.addEventListener('click', () => {
+      if (operations.length === 0) {
+        showFeedback('Aucune opération à effacer.', 'info');
+        return;
+      }
+
+      if (!pendingClearConfirm) {
+        pendingClearConfirm = true;
+        btnClearAllEl.textContent = 'Confirmer tout effacer';
+        showFeedback('Appuyez encore sur « Confirmer tout effacer » pour vider l’historique.', 'info');
+        setTimeout(() => {
+          pendingClearConfirm = false;
+          btnClearAllEl.textContent = 'Tout effacer';
+        }, 4000);
+        return;
+      }
+
+      operations = [];
+      pendingClearConfirm = false;
+      btnClearAllEl.textContent = 'Tout effacer';
+      saveOperations();
+      render();
+      showFeedback('Tout l’historique a été effacé.', 'success');
+    });
+
+    // Changement de devise avec sauvegarde locale
+    deviseSelectEl.addEventListener('change', () => {
+      currentCurrency = deviseSelectEl.value || 'FCFA';
+      try {
+        localStorage.setItem(CURRENCY_KEY, currentCurrency);
+      } catch (err) {
+        console.error('Erreur sauvegarde devise :', err);
+      }
+      render();
+    });
+
+    // Initialisation au chargement
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const savedCurr = localStorage.getItem(CURRENCY_KEY);
+        if (savedCurr && ['FCFA', '€', '$'].includes(savedCurr)) {
+          currentCurrency = savedCurr;
+          deviseSelectEl.value = savedCurr;
+        }
+      } catch (err) {
+        console.error('Erreur lecture devise :', err);
+      }
+      operations = loadOperations();
+      render();
+    });
+  </script>
+</body>
+</html>
+```
