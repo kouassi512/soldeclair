@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SoldeClair Pro — Gestion Dettes & Acomptes</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+    body { font-family: 'Inter', sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen">
+
+  <!-- ÉCRAN DE VERROUILLAGE PRO -->
+  <div id="lockScreen" class="min-h-screen flex items-center justify-center px-4">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-xl">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-500/10 border border-amber-500/30 text-amber-400 text-xs font-semibold mb-4">
+        VERSION PRO
+      </div>
+      <h1 class="text-2xl font-bold text-white">SoldeClair Pro</h1>
+      <p class="text-sm text-slate-400 mt-1">
+        Entrez votre code d'activation pour débloquer l'application complète.
+      </p>
+
+      <form id="unlockForm" class="mt-5 space-y-4">
+        <div>
+          <label for="accessCodeInput" class="block text-xs font-medium text-slate-400 mb-1.5">Code d'activation</label>
+          <input
+            id="accessCodeInput"
+            type="text"
+            placeholder="Ex. : SOLDE2026"
+            class="w-full px-4 py-3 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-emerald-500 uppercase"
+            required
+          />
+        </div>
+        <p id="lockError" class="text-xs text-rose-400 hidden">Code incorrect. Vérifiez auprès de votre fournisseur.</p>
+        <button
+          type="submit"
+          class="w-full py-3 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-semibold transition"
+        >
+          Activer SoldeClair Pro
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- APPLICATION PRINCIPALE -->
+  <div id="appContent" class="hidden max-w-3xl mx-auto px-4 py-6 pb-20">
+    <!-- En-tête -->
+    <header class="flex flex-col gap-3 pb-6 border-b border-slate-800">
+      <div class="flex items-center justify-between gap-2">
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 id="shopTitleDisplay" class="text-2xl sm:text-3xl font-bold text-white">SoldeClair Pro</h1>
+            <span class="px-2.5 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-amber-400 text-xs font-semibold">PRO</span>
+          </div>
+          <p class="text-sm text-slate-400 mt-1">Suivi complet des dettes, acomptes et reçus WhatsApp</p>
+        </div>
+        <button
+          id="editShopBtn"
+          type="button"
+          class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-xs text-slate-300 hover:border-slate-700"
+        >
+          Nom boutique
+        </button>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <select id="currencySelect" class="px-3 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm text-slate-200 focus:outline-none">
+          <option value="FCFA">FCFA</option>
+          <option value="XAF">XAF</option>
+          <option value="GNF">GNF</option>
+          <option value="EUR">EUR (€)</option>
+          <option value="USD">USD ($)</option>
+        </select>
+        <span class="px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-400 text-xs font-medium">
+          Licence active
+        </span>
+      </div>
+    </header>
+
+    <!-- Cartes de totaux -->
+    <section class="grid grid-cols-1 sm:grid-cols-3 gap-3 mt-6">
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-emerald-400">ON ME DOIT (+)</p>
+        <p id="totalOwedToMe" class="text-2xl font-bold text-white mt-2">0 FCFA</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-rose-400">JE DOIS (-)</p>
+        <p id="totalIOwe" class="text-2xl font-bold text-white mt-2">0 FCFA</p>
+      </div>
+      <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4">
+        <p class="text-xs font-semibold uppercase tracking-wider text-sky-400">SOLDE NET</p>
+        <p id="netBalance" class="text-2xl font-bold text-sky-400 mt-2">0 FCFA</p>
+      </div>
+    </section>
+
+    <!-- Formulaire d'ajout -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-5 mt-6">
+      <h2 class="text-lg font-semibold text-white mb-4">Nouvelle opération</h2>
+      <form id="entryForm" class="space-y-4">
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Nom / Client / Fournisseur</label>
+            <input
+              id="personName"
+              type="text"
+              placeholder="Ex. : Moussa"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+              required
+            />
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Montant</label>
+            <input
+              id="amountInput"
+              type="number"
+              min="1"
+              step="any"
+              placeholder="Ex. : 5000"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+              required
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Type d'opération</label>
+            <select
+              id="typeSelect"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white focus:outline-none focus:border-sky-500"
+            >
+              <option value="owed_to_me">On me doit (+) — Créance / Reste à payer</option>
+              <option value="i_owe">Je dois (-) — Dette / Acompte reçu</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs text-slate-400 mb-1">Motif / Note (optionnel)</label>
+            <input
+              id="noteInput"
+              type="text"
+              placeholder="Ex. : Solde marchandise"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-slate-950 border border-slate-800 text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-3 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 font-semibold transition"
+        >
+          Enregistrer l'opération
+        </button>
+      </form>
+    </section>
+
+    <!-- Sauvegarde & Export Pro -->
+    <section class="bg-slate-900 border border-slate-800 rounded-2xl p-4 mt-6 flex flex-wrap items-center justify-between gap-3">
+      <div>
+        <p class="text-sm font-semibold text-white">Sauvegarde & Export Pro</p>
+        <p class="text-xs text-slate-400">Copiez ou téléchargez votre bilan pour ne jamais rien perdre.</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button
+          id="copySummaryBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-medium text-white"
+        >
+          Copier le bilan
+        </button>
+        <button
+          id="downloadBackupBtn"
+          type="button"
+          class="px-3.5 py-2 rounded-xl bg-emerald-500/20 border border-emerald-500/40 hover:bg-emerald-500/30 text-xs font-medium text-emerald-300"
+        >
+          Télécharger (.txt)
+        </button>
+      </div>
+    </section>
+
+    <!-- Liste des opérations -->
+    <section class="mt-6">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+        <h2 class="text-lg font-semibold text-white">Historique des opérations</h2>
+        <input
+          id="searchInput"
+          type="text"
+          placeholder="Rechercher un nom..."
+          class="px-3.5 py-2 rounded-xl bg-slate-900 border border-slate-800 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-sky-500"
+        />
+      </div>
+      <div id="entriesList" class="space-y-3"></div>
+    </section>
+  </div>
+
+  <script>
+    const VALID_CODE = "SOLDE2026";
+    const UNLOCK_KEY = "soldeclair_pro_unlocked_v1";
+    const DATA_KEY = "soldeclair_pro_entries_v1";
+    const CURRENCY_KEY = "soldeclair_pro_currency_v1";
+    const SHOP_KEY = "soldeclair_pro_shop_v1";
+
+    const lockScreen = document.getElementById("lockScreen");
+    const appContent = document.getElementById("appContent");
+    const unlockForm = document.getElementById("unlockForm");
+    const accessCodeInput = document.getElementById("accessCodeInput");
+    const lockError = document.getElementById("lockError");
+
+    let entries = JSON.parse(localStorage.getItem(DATA_KEY) || "[]");
+    let currency = localStorage.getItem(CURRENCY_KEY) || "FCFA";
+    let shopName = localStorage.getItem(SHOP_KEY) || "SoldeClair Pro";
+
+    function showApp() {
+      lockScreen.classList.add("hidden");
+      appContent.classList.remove("hidden");
+      document.getElementById("shopTitleDisplay").textContent = shopName;
+      document.getElementById("currencySelect").value = currency;
+      render();
+    }
+
+    if (localStorage.getItem(UNLOCK_KEY) === "true") {
+      showApp();
+    }
+
+    unlockForm.addEventListener("submit", (e) => {
+      e.preventDefault();
+      const entered = accessCodeInput.value.trim().toUpperCase();
+      if (entered === VALID_CODE) {
+        localStorage.setItem(UNLOCK_KEY, "true");
+        lockError.classList.add("hidden");
+        showApp();
+      } else {
+        lockError.classList.remove("hidden");
+      }
+    });
+
+    document.getElementById("editShopBtn").addEventListener("click", () => {
+      const nextName = prompt("Nom de votre boutique ou activité :", shopName);
+      if (nextName && nextName.trim()) {
+        shopName = nextName.trim();
+        localStorage.setItem(SHOP_KEY, shopName);
+        document.getElementById("shopTitleDisplay").textContent = shopName;
+      }
+    });
+
+    document.getElementById("currencySelect").addEventListener("change", (e) => {
+      currency = e.target.value;
+      localStorage.setItem(CURRENCY_KEY, currency);
+      render();
+    });
+
+    function formatMoney(val) {
+      return new Intl.NumberFormat("fr-FR").format(Math.round(val)) + " " + currency;
+    }
+
+    function saveEntries() {
+      localStorage.setItem(DATA_KEY, JSON.stringify(entries));
+      render();
+    }
+
+    document.getElementById("entryForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const name = document.getElementById("personName").value.trim();
+      const amount = parseFloat(document.getElementById("amountInput").value);
+      const type = document.getElementById("typeSelect").value;
+      const note = document.getElementById("noteInput").value.trim();
+
+      if (!name || isNaN(amount) || amount <= 0) return;
+
+      entries.unshift({
+        id: Date.now(),
+        name,
+        amount,
+        type,
+        note,
+        settled: false,
+        date: new Date().toLocaleDateString("fr-FR")
+      });
+
+      e.target.reset();
+      saveEntries();
+    });
+
+    function toggleSettled(id) {
+      entries = entries.map((item) =>
+        item.id === id ? { ...item, settled: !item.settled } : item
+      );
+      saveEntries();
+    }
+
+    function deleteEntry(id) {
+      if (!confirm("Supprimer cette opération ?")) return;
+      entries = entries.filter((item) => item.id !== id);
+      saveEntries();
+    }
+
+    function shareWhatsApp(id) {
+      const item = entries.find((e) => e.id === id);
+      if (!item) return;
+      const statusText = item.settled ? "SOLDÉ" : "EN COURS";
+      const direction = item.type === "owed_to_me" ? "Reste à régler" : "Acompte / Dette enregistrée";
+      const msg =
+        `*${shopName} — Reçu / Suivi*\n` +
+        `Client : ${item.name}\n` +
+        `Opération : ${direction}\n` +
+        `Montant : *${formatMoney(item.amount)}*\n` +
+        (item.note ? `Motif : ${item.note}\n` : "") +
+        `Date : ${item.date}\n` +
+        `Statut : ${statusText}`;
+      window.open("https://wa.me/?text=" + encodeURIComponent(msg), "_blank");
+    }
+
+    function buildSummaryText() {
+      let owed = 0;
+      let owe = 0;
+      entries.forEach((e) => {
+        if (!e.settled) {
+          if (e.type === "owed_to_me") owed += e.amount;
+          else owe += e.amount;
+        }
+      });
+      let text = `${shopName} — Bilan du ${new Date().toLocaleDateString("fr-FR")}\n`;
+      text += `On me doit (+) : ${formatMoney(owed)}\n`;
+      text += `Je dois (-) : ${formatMoney(owe)}\n`;
+      text += `Solde net : ${formatMoney(owed - owe)}\n\n`;
+      text += `Détail des opérations :\n`;
+      entries.forEach((e, idx) => {
+        const sign = e.type === "owed_to_me" ? "+" : "-";
+        const state = e.settled ? "[SOLDÉ]" : "[ACTIF]";
+        text += `${idx + 1}. ${e.name} | ${sign}${formatMoney(e.amount)} | ${e.date} ${state}${e.note ? " (" + e.note + ")" : ""}\n`;
+      });
+      return text;
+    }
+
+    document.getElementById("copySummaryBtn").addEventListener("click", async () => {
+      const text = buildSummaryText();
+      try {
+        await navigator.clipboard.writeText(text);
+        alert("Bilan copié dans le presse-papiers !");
+      } catch {
+        prompt("Copiez votre bilan ci-dessous :", text);
+      }
+    });
+
+    document.getElementById("downloadBackupBtn").addEventListener("click", () => {
+      const text = buildSummaryText();
+      const blob = new Blob([text], { type: "text/plain;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = "SoldeClair_Pro_Sauvegarde.txt";
+      a.click();
+      URL.revokeObjectURL(url);
+    });
+
+    document.getElementById("searchInput").addEventListener("input", render);
+
+    function render() {
+      const query = document.getElementById("searchInput").value.trim().toLowerCase();
+      let owed = 0;
+      let owe = 0;
+
+      entries.forEach((item) => {
+        if (!item.settled) {
+          if (item.type === "owed_to_me") owed += item.amount;
+          else owe += item.amount;
+        }
+      });
+
+      const net = owed - owe;
+      document.getElementById("totalOwedToMe").textContent = formatMoney(owed);
+      document.getElementById("totalIOwe").textContent = formatMoney(owe);
+      const netEl = document.getElementById("netBalance");
+      netEl.textContent = (net > 0 ? "+" : "") + formatMoney(net);
+
+      const filtered = entries.filter((item) =>
+        item.name.toLowerCase().includes(query) ||
+        (item.note && item.note.toLowerCase().includes(query))
+      );
+
+      const listEl = document.getElementById("entriesList");
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="bg-slate-900 border border-slate-800 rounded-2xl p-6 text-center text-sm text-slate-400">Aucune opération enregistrée.</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered
+        .map((item) => {
+          const isPositive = item.type === "owed_to_me";
+          const badgeClass = isPositive
+            ? "text-emerald-400 bg-emerald-500/10 border-emerald-500/30"
+            : "text-rose-400 bg-rose-500/10 border-rose-500/30";
+          const sign = isPositive ? "+" : "-";
+          return `
+            <div class="bg-slate-900 border border-slate-800 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3 ${item.settled ? "opacity-60" : ""}">
+              <div>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <span class="font-semibold text-white">${item.name}</span>
+                  <span class="text-xs px-2 py-0.5 rounded-full border ${badgeClass}">
+                    ${isPositive ? "On me doit" : "Je dois"}
+                  </span>
+                  ${item.settled ? `<span class="text-xs px-2 py-0.5 rounded-full bg-slate-800 text-slate-300">Soldé</span>` : ""}
+                </div>
+                ${item.note ? `<p class="text-xs text-slate-400 mt-1">${item.note}</p>` : ""}
+                <p class="text-xs text-slate-500 mt-1">${item.date}</p>
+              </div>
+              <div class="flex flex-col sm:items-end gap-2">
+                <span class="text-lg font-bold ${isPositive ? "text-emerald-400" : "text-rose-400"}">
+                  ${sign}${formatMoney(item.amount)}
+                </span>
+                <div class="flex items-center gap-2 flex-wrap">
+                  <button onclick="shareWhatsApp(${item.id})" class="px-2.5 py-1 rounded-lg bg-emerald-500/15 text-emerald-300 text-xs hover:bg-emerald-500/25">
+                    WhatsApp
+                  </button>
+                  <button onclick="toggleSettled(${item.id})" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-200 text-xs hover:bg-slate-700">
+                    ${item.settled ? "Rouvrir" : "Solder"}
+                  </button>
+                  <button onclick="deleteEntry(${item.id})" class="px-2.5 py-1 rounded-lg bg-rose-500/15 text-rose-300 text-xs hover:bg-rose-500/25">
+                    Supprimer
+                  </button>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join("");
+    }
+  </script>
+</body>
+</html>
